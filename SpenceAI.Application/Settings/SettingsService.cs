@@ -4,10 +4,10 @@ using SpenceAI.Domain;
 
 namespace SpenceAI.Application.Settings;
 
-public record SettingsDto(AiProvider AiProvider, string AiModel, string OllamaUrl, bool HasApiKey, string Currency);
+public record SettingsDto(AiProvider AiProvider, string AiModel, string OllamaUrl, bool HasApiKey, string Currency, bool AiSetupDone, OllamaThinking OllamaThinking = OllamaThinking.Default);
 
 /// <param name="ApiKey">null keeps the stored key, "" clears it, anything else replaces it.</param>
-public record UpdateSettingsRequest(AiProvider AiProvider, string AiModel, string OllamaUrl, string? ApiKey, string Currency);
+public record UpdateSettingsRequest(AiProvider AiProvider, string AiModel, string OllamaUrl, string? ApiKey, string Currency, OllamaThinking? OllamaThinking = null);
 
 public class SettingsService(IAppDbContext db, ISecretProtector protector, IChatClientFactory chatFactory)
 {
@@ -33,6 +33,8 @@ public class SettingsService(IAppDbContext db, ISecretProtector protector, IChat
         settings.AiModel = request.AiModel.Trim();
         settings.OllamaUrl = request.OllamaUrl.Trim().TrimEnd('/');
         settings.Currency = request.Currency.Trim().ToUpperInvariant();
+        if (request.OllamaThinking is { } thinking) settings.OllamaThinking = thinking;
+        settings.AiSetupDone = true; // Saving settings is a choice too.
 
         if (request.ApiKey is not null)
         {
@@ -45,11 +47,20 @@ public class SettingsService(IAppDbContext db, ISecretProtector protector, IChat
         return ToDto(settings);
     }
 
+    /// <summary>Closes the first-run AI setup for good (the person can still change it in Settings).</summary>
+    public async Task<SettingsDto> MarkAiSetupDoneAsync(CancellationToken ct = default)
+    {
+        var settings = await GetEntityAsync(ct);
+        settings.AiSetupDone = true;
+        await db.SaveChangesAsync(ct);
+        return ToDto(settings);
+    }
+
     /// <summary>The connection currently saved in settings.</summary>
     public async Task<AiConnection> GetConnectionAsync(CancellationToken ct = default)
     {
         var s = await GetEntityAsync(ct);
-        return new AiConnection(s.AiProvider, s.AiModel, s.OllamaUrl, protector.Unprotect(s.ProtectedApiKey));
+        return new AiConnection(s.AiProvider, s.AiModel, s.OllamaUrl, protector.Unprotect(s.ProtectedApiKey), s.OllamaThinking);
     }
 
     public async Task<IChatClient> CreateChatClientAsync(CancellationToken ct = default)
@@ -64,14 +75,11 @@ public class SettingsService(IAppDbContext db, ISecretProtector protector, IChat
     {
         Validate(request.AiModel, request.OllamaUrl, request.Currency);
 
-        var apiKey = request.ApiKey;
-        if (apiKey is null)
-        {
-            var saved = await GetEntityAsync(ct);
-            apiKey = protector.Unprotect(saved.ProtectedApiKey);
-        }
+        var saved = await GetEntityAsync(ct);
+        var apiKey = request.ApiKey ?? protector.Unprotect(saved.ProtectedApiKey);
+        var thinking = request.OllamaThinking ?? saved.OllamaThinking;
 
-        var connection = new AiConnection(request.AiProvider, request.AiModel.Trim(), request.OllamaUrl.Trim(), apiKey);
+        var connection = new AiConnection(request.AiProvider, request.AiModel.Trim(), request.OllamaUrl.Trim(), apiKey, thinking);
         EnsureUsable(connection);
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -94,6 +102,11 @@ public class SettingsService(IAppDbContext db, ISecretProtector protector, IChat
         if (connection.Provider == AiProvider.Ollama && ex is HttpRequestException { StatusCode: null })
         {
             return $"Couldn't reach Ollama at {connection.OllamaUrl}. Start Ollama and try again.";
+        }
+
+        if (connection.Provider == AiProvider.Ollama && ex.Message.Contains("multimodal", StringComparison.OrdinalIgnoreCase))
+        {
+            return $"The model '{connection.Model}' doesn't support images. Switch to a vision model (like gemma3:4b) in Settings to import photos or receipts.";
         }
 
         if (ex is OperationCanceledException)
@@ -120,5 +133,5 @@ public class SettingsService(IAppDbContext db, ISecretProtector protector, IChat
     }
 
     private static SettingsDto ToDto(AppSettings s) =>
-        new(s.AiProvider, s.AiModel, s.OllamaUrl, !string.IsNullOrEmpty(s.ProtectedApiKey), s.Currency);
+        new(s.AiProvider, s.AiModel, s.OllamaUrl, !string.IsNullOrEmpty(s.ProtectedApiKey), s.Currency, s.AiSetupDone, s.OllamaThinking);
 }

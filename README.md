@@ -30,7 +30,7 @@ The apps aren't code-signed yet, which is why Windows and macOS warn you. GitHub
 { "Urls": "http://127.0.0.1:5300", "Storage": { "DataDirectory": "D:/SpenceData" } }
 ```
 
-For a local AI, install [Ollama](https://ollama.com) and run `ollama pull qwen2.5:7b` (or `llama3.2` for a smaller model). Otherwise use your own Gemini or OpenAI key.
+The first time you open Spence it asks which AI to use: a free Google Gemini key (easiest, most accurate) or [Ollama](https://ollama.com) on your own computer (fully private). For Ollama, Spence checks that it's running, suggests a model for your computer's memory (`gemma3:4b`, or `gemma3:12b` with 24 GB+) and downloads it with a progress bar, so nobody needs a terminal. The [AI setup guide](https://bilal-py.github.io/spence-ai/ai-setup.html) covers both. OpenAI keys work too.
 
 ## Build from source
 

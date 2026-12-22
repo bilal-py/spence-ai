@@ -43,6 +43,13 @@ public enum AiProvider
     OpenAI,
 }
 
+public enum OllamaThinking
+{
+    Default,
+    Off,
+    On,
+}
+
 /// <summary>A single money movement. Amount is always positive; direction comes from <see cref="Type"/>.</summary>
 public class Transaction
 {
@@ -150,7 +157,7 @@ public class AppSettings
 {
     public int Id { get; set; }
     public AiProvider AiProvider { get; set; } = AiProvider.Ollama;
-    public string AiModel { get; set; } = "llama3.2";
+    public string AiModel { get; set; } = "gemma3:4b";
     public string OllamaUrl { get; set; } = "http://localhost:11434";
     /// <summary>API key protected with ASP.NET Data Protection (keys live in the local data directory).</summary>
     public string? ProtectedApiKey { get; set; }
@@ -168,6 +175,10 @@ public class AppSettings
     public string? PetAccessory { get; set; }
     /// <summary>Merchant keys of spotted repeat charges the user said aren't bills, one per line.</summary>
     public string? DismissedBillSuggestions { get; set; }
+    /// <summary>The person has picked how Spence gets its AI (or chose "later"), so the first-run setup stays closed.</summary>
+    public bool AiSetupDone { get; set; }
+    /// <summary>Whether Ollama reasoning models (e.g. qwen3, qwen3.5) should use thinking mode.</summary>
+    public OllamaThinking OllamaThinking { get; set; } = OllamaThinking.Default;
 }
 
 /// <summary>Where money in a savings pot came from.</summary>

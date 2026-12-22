@@ -5,6 +5,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { AboutSection } from '../components/AboutSection';
 import { AccountsSection } from '../components/AccountsSection';
+import { AI_GUIDE, LocalAiHelper } from '../components/AiSetup';
 import { BackupSection } from '../components/BackupSection';
 import { PetSection } from '../components/Pet';
 import { useToast } from '../components/Toast';
@@ -19,7 +20,7 @@ const PROVIDERS: { value: AiProvider; title: string; body: string; icon: typeof 
     title: 'On this device',
     body: 'Runs with Ollama. Nothing leaves your computer. Slower, and small models make more mistakes.',
     icon: Cpu,
-    models: ['llama3.2', 'qwen2.5:7b', 'llama3.1:8b', 'qwen2.5vl:7b'],
+    models: ['gemma3:4b', 'gemma3:12b'],
   },
   {
     value: 'Gemini',
@@ -70,11 +71,12 @@ function SettingsForm({ saved }: { saved: SettingsData }) {
   const [provider, setProvider] = useState(saved.aiProvider);
   const [model, setModel] = useState(saved.aiModel);
   const [ollamaUrl, setOllamaUrl] = useState(saved.ollamaUrl);
+  const [ollamaThinking, setOllamaThinking] = useState(saved.ollamaThinking);
   const [apiKey, setApiKey] = useState<string | null>(null);
   const [currency, setCurrency] = useState(saved.currency);
 
   const info = PROVIDERS.find((p) => p.value === provider)!;
-  const input: SettingsInput = { aiProvider: provider, aiModel: model, ollamaUrl, apiKey, currency };
+  const input: SettingsInput = { aiProvider: provider, aiModel: model, ollamaUrl, apiKey, currency, ollamaThinking };
 
   const ollamaModels = useQuery({
     queryKey: ['ollama-models', ollamaUrl],
@@ -169,10 +171,31 @@ function SettingsForm({ saved }: { saved: SettingsData }) {
         </div>
 
         {provider === 'Ollama' && (
-          <p className="mt-3 text-sm text-ink-soft">
-            For receipt photos, use a vision model such as <code className="rounded bg-sunken px-1">qwen2.5vl:7b</code>. For better statement accuracy than
-            llama3.2, try <code className="rounded bg-sunken px-1">qwen2.5:7b</code>. Install one with <code className="rounded bg-sunken px-1">ollama pull &lt;name&gt;</code>.
-          </p>
+          <div className="mt-5 grid gap-5">
+            <Field
+              label="Thinking mode"
+              htmlFor="ollama-thinking"
+              hint="Turn off for reasoning models like qwen3.5 if requests are slow or timing out."
+            >
+              <select
+                id="ollama-thinking"
+                className="field max-w-72"
+                value={ollamaThinking}
+                onChange={(e) => setOllamaThinking(e.target.value as typeof ollamaThinking)}
+              >
+                <option value="Default">Model default</option>
+                <option value="Off">Off (faster, skips reasoning)</option>
+                <option value="On">On (slower, deeper reasoning)</option>
+              </select>
+            </Field>
+            <LocalAiHelper url={ollamaUrl} selected={model} onReady={setModel} />
+            <p className="text-sm text-ink-soft">
+              Pick a model, then save. Any other Ollama model works too: type its name above.{' '}
+              <a href={AI_GUIDE} target="_blank" rel="noreferrer" className="underline-offset-2 hover:text-ink hover:underline">
+                Setup guide
+              </a>
+            </p>
+          </div>
         )}
 
         <div className="mt-5 flex flex-wrap items-center gap-3">
