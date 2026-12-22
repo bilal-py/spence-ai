@@ -167,7 +167,7 @@ function ThisMonth() {
   const { data } = useBills();
   if (!data || (!data.safeToSpend && data.dueSoon.length === 0)) return null;
   return (
-    <section className="grid gap-4 sm:grid-cols-2" aria-label="This month">
+    <section className="grid grid-cols-1 gap-4 sm:grid-cols-2" aria-label="This month">
       {data.safeToSpend && <SafeToSpendCard safe={data.safeToSpend} className={data.dueSoon.length === 0 ? 'sm:col-span-2' : undefined} />}
       {data.dueSoon.length > 0 && (
         <div className="min-w-0">

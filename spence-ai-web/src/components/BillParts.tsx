@@ -53,7 +53,7 @@ export function DueSoonList({ items, overview, compact }: { items: CalendarItem[
   const day = today();
 
   return (
-    <ul className="grid gap-2">
+    <ul className="grid min-w-0 grid-cols-1 gap-2">
       {items.map((item) => (
         <DueRow
           key={`${item.billId}-${item.dueDate}`}
@@ -83,7 +83,8 @@ function DueRow({ item, currency, label, compact, busy, onPaid, onSkip }: {
   return (
     <li
       className={clsx(
-        'rise-in flex items-center gap-3 rounded-lg border px-3 py-2',
+        'rise-in flex min-w-0 items-center rounded-lg border py-2',
+        compact ? 'gap-2.5 px-2.5' : 'gap-3 px-3',
         late ? 'border-brick/50 bg-brick-soft/60' : item.status === 'due' ? 'border-ochre/60 bg-ochre-soft/50' : 'border-line',
       )}
     >
@@ -92,12 +93,18 @@ function DueRow({ item, currency, label, compact, busy, onPaid, onSkip }: {
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{item.name}</p>
-        <p className={clsx('text-xs', late ? 'font-medium text-brick' : 'text-ink-soft')}>
+        <p className={clsx('truncate text-xs', late ? 'font-medium text-brick' : 'text-ink-soft')}>
+          {compact && (
+            <>
+              <span className="num font-medium text-ink">{money(item.amount, currency)}</span>
+              {' · '}
+            </>
+          )}
           {label}
           {item.autopay && ' · autopay'}
         </p>
       </div>
-      <span className="num shrink-0 font-medium">{money(item.amount, currency)}</span>
+      {!compact && <span className="num shrink-0 font-medium">{money(item.amount, currency)}</span>}
       <div className="flex shrink-0 gap-1">
         <Button size="sm" variant="primary" busy={busy} onClick={(e) => onPaid(e.currentTarget)} title="Mark paid: logs the payment as a transaction">
           <Check className="size-4" aria-hidden /> {compact ? '' : 'Paid'}
