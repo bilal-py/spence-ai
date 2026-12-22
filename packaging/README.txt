@@ -34,9 +34,15 @@ UPDATES
   update that changes the database.
 
 AI
-  Importing statements and the AI features need an AI provider. In Settings,
-  add a Gemini or OpenAI API key, or point it at Ollama on this computer.
-  Your key is stored encrypted on this computer and is only sent to that provider.
+  Spence uses an AI to read statements and receipts. The first time you open it,
+  it asks which one you want. Both are free:
+    Google Gemini : get a free key at https://aistudio.google.com/apikey and
+                    paste it in. Easiest and most accurate. Statements go to Google.
+    Ollama        : install the free app from https://ollama.com/download, open it
+                    once, then click Download in Spence. Nothing leaves this computer.
+  Change it any time in Settings. Step-by-step guide:
+    https://bilal-py.github.io/spence-ai/ai-setup.html
+  An API key is stored encrypted on this computer and only sent to that provider.
 
 OPTIONS
   Create appsettings.Local.json next to Spence to change things, for example:

@@ -28,13 +28,16 @@ public interface ISecretProtector
     string? Unprotect(string? protectedValue);
 }
 
-public record AiConnection(AiProvider Provider, string Model, string OllamaUrl, string? ApiKey);
+public record AiConnection(AiProvider Provider, string Model, string OllamaUrl, string? ApiKey, OllamaThinking OllamaThinking = OllamaThinking.Default);
 
 /// <summary>Builds an <see cref="IChatClient"/> for the configured provider.</summary>
 public interface IChatClientFactory
 {
     IChatClient Create(AiConnection connection);
     Task<IReadOnlyList<string>> ListOllamaModelsAsync(string ollamaUrl, CancellationToken ct);
+    /// <summary>Downloads a model into Ollama, reporting progress as it goes.</summary>
+    IAsyncEnumerable<Settings.PullProgress> PullOllamaModelAsync(string ollamaUrl, string model, CancellationToken ct) =>
+        throw new NotSupportedException();
 }
 
 /// <summary>Turns a PDF into page texts. Throws an <see cref="AppException"/> with a <c>pdf_password_*</c> code for locked files.</summary>

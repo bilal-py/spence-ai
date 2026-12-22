@@ -2,6 +2,7 @@ import { clsx } from 'clsx';
 import { ChartNoAxesColumn, FileUp, Gift, List, MessageCircleQuestion, PiggyBank, Plus, ReceiptText, Settings, Shapes } from 'lucide-react';
 import { Link, NavLink, Outlet, useSearchParams } from 'react-router';
 import { useBillReminders } from '../lib/reminders';
+import { AiSetupDialog } from './AiSetup';
 import { useQuickAdd } from './QuickAdd';
 
 // The phone's bottom bar has room for five. On phones, Ask and Settings sit in the header; Import is reached from
@@ -77,6 +78,7 @@ export function Layout() {
       <main className="mx-auto w-full min-w-0 max-w-[76rem] px-4 pt-6 pb-28 md:px-10 md:pt-10 md:pb-16">
         <Outlet />
       </main>
+      <AiSetupDialog />
 
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-surface md:hidden">
         {NAV.filter((item) => item.mobile).map((item) => (

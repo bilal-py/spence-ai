@@ -253,12 +253,42 @@ export interface Insight {
   items: { title: string; detail: string; tone: 'good' | 'neutral' | 'watch' }[];
 }
 
+export type OllamaThinking = 'Default' | 'Off' | 'On';
+
 export interface Settings {
   aiProvider: AiProvider;
   aiModel: string;
   ollamaUrl: string;
   hasApiKey: boolean;
   currency: string;
+  /** The first-run AI setup has been answered (or put off). */
+  aiSetupDone: boolean;
+  ollamaThinking: OllamaThinking;
+}
+
+// ---- Local AI with Ollama (SpenceAI.Application.Settings.LocalModels) ----
+
+export interface LocalModel {
+  name: string;
+  label: string;
+  downloadGb: number;
+  minRamGb: number;
+  note: string;
+}
+
+export interface LocalAiStatus {
+  ollamaRunning: boolean;
+  installed: string[];
+  /** This computer's memory in GB; 0 when unknown. */
+  ramGb: number;
+  recommended: LocalModel;
+  models: LocalModel[];
+}
+
+export interface PullProgress {
+  status: string;
+  total: number | null;
+  completed: number | null;
 }
 
 export interface SettingsInput {
@@ -267,6 +297,7 @@ export interface SettingsInput {
   ollamaUrl: string;
   apiKey: string | null;
   currency: string;
+  ollamaThinking?: OllamaThinking;
 }
 
 // ---- Savings pots (SpenceAI.Application.Savings) ----
@@ -727,6 +758,43 @@ export const api = {
     update: (input: SettingsInput) => request<Settings>('/settings', json('PUT', input)),
     test: (input: SettingsInput) => request<{ reply: string }>('/settings/test', json('POST', input)),
     ollamaModels: (url: string) => request<string[]>(`/settings/ollama-models${qs({ url })}`),
+    aiSetupDone: () => request<Settings>('/settings/ai-setup-done', { method: 'POST' }),
+  },
+  localAi: {
+    status: (url: string) => request<LocalAiStatus>(`/local-ai/status${qs({ url })}`),
+    /** Downloads a model into Ollama, calling onProgress as it goes. Resolves when it's installed. */
+    pull: async (url: string, model: string, onProgress: (p: PullProgress) => void, signal?: AbortSignal) => {
+      let response: Response;
+      try {
+        response = await fetch(`${API_URL}/local-ai/pull`, { ...json('POST', { url, model }), signal });
+      } catch (e) {
+        if (signal?.aborted) throw e;
+        throw new ApiError("Can't reach Spence.", 0);
+      }
+      if (!response.ok || !response.body) {
+        const body = await response.json().catch(() => null);
+        throw new ApiError(body?.detail ?? body?.title ?? `Download failed (${response.status}).`, response.status);
+      }
+
+      // One JSON object per line: progress…, then {"done":true} or {"error":"…"}.
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buffer = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += value;
+        const lines = buffer.split('\n');
+        buffer = lines.pop() ?? '';
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const msg = JSON.parse(line);
+          if (msg.error) throw new ApiError(msg.error, 502);
+          if (msg.done) return;
+          onProgress(msg as PullProgress);
+        }
+      }
+      throw new ApiError('The download stopped before it finished. Try again.', 502);
+    },
   },
   app: {
     info: () => request<AppInfo>('/app/info'),
