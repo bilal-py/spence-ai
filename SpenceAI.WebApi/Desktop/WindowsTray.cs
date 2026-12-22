@@ -12,7 +12,8 @@ public sealed record TrayActions(
     Func<(string Version, string Url)?> Update,
     Action<string> OpenUrl,
     Action Quit,
-    Action<string> Log);
+    Action<string> Log,
+    Action? InstallUpdate = null);
 
 /// <summary>
 /// The Windows tray icon, straight on Win32 (no WinForms/WPF, so the app stays one cross-platform project).
@@ -258,7 +259,11 @@ public sealed class WindowsTray
             var update = actions.Update();
             if (update is { } u)
             {
-                AppendMenuW(menu, MF_STRING, CmdUpdate, $"Download update ({u.Version})…");
+                AppendMenuW(
+                    menu,
+                    MF_STRING,
+                    CmdUpdate,
+                    actions.InstallUpdate is not null ? $"Update now ({u.Version})" : $"Download update ({u.Version})…");
             }
 
             AppendMenuW(menu, MF_SEPARATOR, 0, null);
@@ -278,7 +283,10 @@ public sealed class WindowsTray
                 case CmdOpen: actions.Open(); break;
                 case CmdFolder: actions.OpenDataFolder(); break;
                 case CmdAutostart: actions.SetAutostart(!actions.IsAutostart()); break;
-                case CmdUpdate when update is { } up: actions.OpenUrl(up.Url); break;
+                case CmdUpdate when update is { } up:
+                    if (actions.InstallUpdate is not null) actions.InstallUpdate();
+                    else actions.OpenUrl(up.Url);
+                    break;
                 case CmdQuit: actions.Quit(); break;
             }
         }

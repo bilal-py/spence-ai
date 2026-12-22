@@ -173,6 +173,16 @@ export interface AppInfo {
   dataDirectory: string;
   latestVersion: string | null;
   updateUrl: string | null;
+  releaseNotesUrl?: string | null;
+  updateAssetName?: string | null;
+}
+
+export interface UpdateStatus {
+  state: 'idle' | 'downloading' | 'verifying' | 'extracting' | 'restarting' | 'failed';
+  version: string | null;
+  percent: number | null;
+  message: string | null;
+  error: string | null;
 }
 
 export interface BackupStatus {
@@ -799,6 +809,8 @@ export const api = {
   app: {
     info: () => request<AppInfo>('/app/info'),
     openDataFolder: () => request<void>('/app/open-data-folder', { method: 'POST' }),
+    updateStatus: () => request<UpdateStatus>('/app/update/status'),
+    startUpdate: () => request<UpdateStatus>('/app/update/start', { method: 'POST' }),
   },
   backup: {
     status: () => request<BackupStatus>('/backup'),

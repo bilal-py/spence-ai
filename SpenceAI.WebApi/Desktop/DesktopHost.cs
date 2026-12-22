@@ -71,6 +71,7 @@ public static class DesktopHost
         AppDomain.CurrentDomain.UnhandledException += (_, e) => ReportCrash(e.ExceptionObject as Exception, port);
 
         builder.Services.AddSingleton<UpdateChecker>();
+        builder.Services.AddSingleton<UpdateInstaller>();
         builder.Services.AddHostedService(sp => sp.GetRequiredService<UpdateChecker>());
     }
 
@@ -79,6 +80,7 @@ public static class DesktopHost
         var uri = AppUri(app.Configuration);
         var storage = app.Services.GetRequiredService<StorageOptions>();
         var updates = app.Services.GetRequiredService<UpdateChecker>();
+        var installer = app.Services.GetRequiredService<UpdateInstaller>();
         var openBrowser = app.Configuration.GetValue("Desktop:OpenBrowser", true);
 
         app.Lifetime.ApplicationStarted.Register(() =>
@@ -90,7 +92,7 @@ public static class DesktopHost
 
             if (OperatingSystem.IsWindows() && app.Configuration.GetValue("Desktop:Tray", true))
             {
-                StartTray(app, uri, storage, updates, showIntro: openBrowser);
+                StartTray(app, uri, storage, updates, installer, showIntro: openBrowser);
             }
 
             if (openBrowser)
@@ -101,11 +103,12 @@ public static class DesktopHost
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    static void StartTray(WebApplication app, Uri uri, StorageOptions storage, UpdateChecker updates, bool showIntro)
+    static void StartTray(WebApplication app, Uri uri, StorageOptions storage, UpdateChecker updates, UpdateInstaller installer, bool showIntro)
     {
         try
         {
-            var tray = WindowsTray.Start(new TrayActions(
+            WindowsTray? tray = null;
+            tray = WindowsTray.Start(new TrayActions(
                 Version: Version,
                 Open: () => OpenBrowser(uri),
                 OpenDataFolder: () => OpenFolder(storage.DataDirectory),
@@ -114,10 +117,23 @@ public static class DesktopHost
                 Update: () => updates.Latest is { } u ? (u.Version, u.Url) : null,
                 OpenUrl: OpenUrl,
                 Quit: app.Lifetime.StopApplication,
-                Log: message => app.Logger.LogWarning("Tray: {Message}", message)));
+                Log: message => app.Logger.LogWarning("Tray: {Message}", message),
+                InstallUpdate: () =>
+                {
+                    if (updates.Latest is not { } u) return;
+                    var err = installer.TryStart(u);
+                    if (err is null)
+                    {
+                        tray?.ShowBalloon($"Updating to Spence {u.Version}…", "Downloading and verifying. Spence will restart automatically.", null);
+                    }
+                    else
+                    {
+                        tray?.ShowBalloon("Couldn't auto-update", $"{err} Click here to download manually.", u.Url);
+                    }
+                }));
 
             app.Lifetime.ApplicationStopping.Register(tray.Close);
-            updates.Found += u => tray.ShowBalloon($"Spence {u.Version} is out", "Click here to download it. Your data stays as it is.", u.Url);
+            updates.Found += u => tray.ShowBalloon($"Spence {u.Version} is out", "Right-click this icon and pick Update now, or open Settings.", u.Url);
 
             // Explain the tray once, the first time Spence starts by hand.
             var marker = Path.Combine(storage.DataDirectory, ".tray-intro-shown");
